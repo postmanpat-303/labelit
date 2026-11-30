@@ -87,9 +87,9 @@ main { display: grid; grid-template-columns: 52px 260px minmax(0, 1fr) 300px; mi
 .panel-card > h2, .sub-card h3, .sub-card > summary { color: var(--card-accent); }
 .panel-card > :last-child { margin-bottom: 0; }
 .panel-card select { min-width: 0; }
-.output-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.output-actions { display: grid; }
 .output-actions button { padding-inline: 4px; font-size: .8rem; }
-.output-actions:has(#csv-open[hidden]) { grid-template-columns: 1fr; }
+.output-actions:has(#csv-open[hidden]) { display: none; }
 .print-row { display: flex; align-items: end; gap: 8px; margin-bottom: 8px; }
 .print-row label { flex: 0 0 68px; margin: 0; }
 .print-row button { flex: 1; min-height: 36px; }
@@ -256,9 +256,6 @@ input:checked + .welcome-check { color: var(--ink); background: var(--primary); 
 .welcome-links button { font-size: .78rem; }
 .welcome-footer { justify-content: flex-end; margin-top: 19px; }
 #add-label-printer { margin-bottom: 10px; }
-#print-proof-frame { overflow: auto; max-height: 55vh; padding: 12px; background: #15191f; margin-bottom: 12px; border-radius: 6px; }
-#print-proof-canvas { max-width: 100%; height: auto; }
-#print-proof-frame[data-actual] canvas { max-width: none; image-rendering: pixelated; }
 #csv-paste-panel, #csv-serial-panel, #saved-print-setups, #csv-records { margin: 10px 0 14px; }
 #csv-paste-panel summary, #csv-serial-panel summary, #saved-print-setups summary, #csv-records summary { cursor: pointer; font-size: .875rem; margin-bottom: 8px; }
 #csv-record-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0 10px; margin-top: 12px; }

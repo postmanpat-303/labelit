@@ -67,12 +67,12 @@
   </aside>
   <aside class="side-panel creation-panel" aria-label="Label creation">
       <div class="inspector-tabs" data-category="designs" role="tablist" aria-label="Inspector view">
-<button type="button" id="properties-tab" role="tab" aria-selected="false" aria-controls="properties-panel" tabindex="-1">Properties</button>
-<button type="button" id="designs-tab" role="tab" aria-selected="true" aria-controls="designs-panel">Library</button>
+<button type="button" id="properties-tab" role="tab" aria-selected="true" aria-controls="properties-panel">Properties</button>
+<button type="button" id="designs-tab" role="tab" aria-selected="false" aria-controls="designs-panel" tabindex="-1">Library</button>
 </div>
     <section class="panel-card" data-category="designs" aria-label="Designs and element properties">
 <p id="design-status" role="status"></p>
-<section id="designs-panel" role="tabpanel" aria-labelledby="designs-tab">
+<section id="designs-panel" role="tabpanel" aria-labelledby="designs-tab" hidden>
 <h2>Saved label designs</h2>
 <p class="setting-note library-intro">Choose a preview to open a saved label.</p>
 <label>Search designs <input id="design-search" type="search" placeholder="Name, text or barcode"></label>
@@ -109,7 +109,7 @@
 <input id="library-restore-file" type="file" accept=".labelit-backup,.json,application/json" hidden>
 </details>
 </section>
-<section id="properties-panel" role="tabpanel" aria-labelledby="properties-tab" hidden>
+<section id="properties-panel" role="tabpanel" aria-labelledby="properties-tab">
 <label>Element <select id="elements"></select></label>
 <div id="label-summary"><h2>Label properties</h2><p id="label-summary-value"></p></div>
 <fieldset id="properties"><legend id="element-type">Element properties</legend>
@@ -206,11 +206,11 @@
       <p id="print-target" class="setting-note"></p>
       <p id="linux-print-note" class="setting-note" hidden>Export a PDF from File, then print it at actual size using your system’s print dialog.</p>
       <div class="print-row">
-        <label id="print-copies-field" hidden>Copies <input id="print-copies" type="number" min="1" max="999" step="1" value="1" required></label>
+        <label id="print-copies-field" hidden>Copies <input id="print-copies" type="number" min="1" max="999" step="1" placeholder="1"></label>
         <button id="print" type="button">Print</button>
       </div>
       <p id="b1-job-status" class="setting-note" role="status" hidden></p>
-      <div class="output-actions"><button id="print-proof-open" type="button">Print preview</button><button id="csv-open" type="button" hidden>Print from CSV</button></div>
+      <div class="output-actions"><button id="csv-open" type="button" hidden>Print from CSV</button></div>
     </section>
     <section class="panel-card" data-category="stock" aria-labelledby="stock-title">
       <h2 id="stock-title">Label stock</h2>
@@ -500,16 +500,6 @@
     <button type="submit">Create from template</button>
     <p id="template-status" class="setting-note" role="status"></p>
   </form>
-</dialog>
-<dialog id="print-proof-dialog" aria-labelledby="print-proof-title">
-  <div class="dialog-header"><h2 id="print-proof-title">Print preview</h2><button id="print-proof-close" type="button">Close</button></div>
-  <p id="print-proof-summary" class="setting-note"></p>
-  <div id="print-proof-frame"><canvas id="print-proof-canvas" aria-label="Label print preview"></canvas></div>
-  <div class="actions">
-    <button id="print-proof-zoom" type="button" aria-pressed="false">Actual dots</button>
-    <button id="print-proof-send" type="button" hidden>Print label</button>
-  </div>
-  <p id="print-proof-status" class="setting-note" role="status"></p>
 </dialog>
 <dialog id="csv-dialog" aria-labelledby="csv-title">
   <div class="dialog-header"><h2 id="csv-title">Print from CSV</h2><button id="csv-close" type="button">Close</button></div>

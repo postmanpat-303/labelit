@@ -118,10 +118,9 @@ jobs:
           test -s "packages/Label-IT-$version-macOS-universal.dmg"
           (cd packages && sha256sum *.exe *.deb *.tar.gz *.dmg > SHA256SUMS.txt)
           gh release create "v$version" packages/* --target "$GITHUB_SHA" --title "Label-IT $version" --latest --notes-file - <<'NOTES'
-          - Print directly to the NIIMBOT B1 over Bluetooth in the standalone Windows app. Edge and Chrome can also print from the browser editor.
-          - Choose Bluetooth or a Windows printer from one Output list. Label-IT restores the last selection on startup.
-          - Use the dashed canvas guide to see the printable area. B1 artwork crops at the edge and the guide stays out of the print.
-          - Use Ctrl+Shift on a corner handle for proportional resizing. Font and Font size each have room in Properties, and the Bluetooth licence is in Credits.
+          - Enter an optional copy count beside Print, including for the NIIMBOT B1 over Bluetooth on Windows. Leave it blank for one label.
+          - Properties opens by default and follows the active design when you open it or click its canvas.
+          - The canvas printable-area guide replaces the separate label preview. Avery Sheet print still shows the whole sheet.
 
           Windows uses an unsigned installer. The universal macOS DMG is ad-hoc signed. Browser designs are stored per browser profile.
           NOTES

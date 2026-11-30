@@ -4,13 +4,13 @@ Design, proof, and print labels at actual size. Use Label-IT for a single barcod
 
 [![Frontend checks](https://github.com/postmanpat-303/labelit/actions/workflows/frontend-checks.yml/badge.svg?branch=main)](https://github.com/postmanpat-303/labelit/actions/workflows/frontend-checks.yml)
 
-[**Download Label-IT 0.1.6**](https://github.com/postmanpat-303/labelit/releases/latest) · [Screenshots](#screenshots) · [Design-to-print workflow](#from-design-to-print) · [Browser and LAN setup](#open-in-a-browser) · [Give feedback](https://github.com/postmanpat-303/labelit/discussions/2) · [Report an issue](https://github.com/postmanpat-303/labelit/issues/new)
+[**Download Label-IT 0.1.7**](https://github.com/postmanpat-303/labelit/releases/latest) · [Screenshots](#screenshots) · [Design-to-print workflow](#from-design-to-print) · [Browser and LAN setup](#open-in-a-browser) · [Give feedback](https://github.com/postmanpat-303/labelit/discussions/2) · [Report an issue](https://github.com/postmanpat-303/labelit/issues/new)
 
 | Platform | Downloads | Setup |
 | --- | --- | --- |
-| Windows x64 | [Setup installer](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/Label-IT-0.1.6-windows-x64-setup.exe) | [Windows instructions](#install-on-windows) |
-| Linux x86-64 | [Debian package](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/label-it_0.1.6_amd64.deb) · [Portable archive](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/Label-IT-0.1.6-linux-x86_64.tar.gz) | [Linux instructions](#install-on-linux) |
-| macOS · Apple silicon and Intel | [Universal DMG](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/Label-IT-0.1.6-macOS-universal.dmg) | [macOS instructions](#install-on-macos) |
+| Windows x64 | [Setup installer](https://github.com/postmanpat-303/labelit/releases/download/v0.1.7/Label-IT-0.1.7-windows-x64-setup.exe) | [Windows instructions](#install-on-windows) |
+| Linux x86-64 | [Debian package](https://github.com/postmanpat-303/labelit/releases/download/v0.1.7/label-it_0.1.7_amd64.deb) · [Portable archive](https://github.com/postmanpat-303/labelit/releases/download/v0.1.7/Label-IT-0.1.7-linux-x86_64.tar.gz) | [Linux instructions](#install-on-linux) |
+| macOS · Apple silicon and Intel | [Universal DMG](https://github.com/postmanpat-303/labelit/releases/download/v0.1.7/Label-IT-0.1.7-macOS-universal.dmg) | [macOS instructions](#install-on-macos) |
 
 ## Screenshots
 
@@ -65,7 +65,7 @@ A full-label gradient on rounded 50 × 30 mm stock shows the stock, printer, and
 
 1. **Choose stock.** Start with a preset or enter the dimensions in millimetres. Choose individual labels, a sheet layout, or continuous roll media.
 2. **Build the label.** Add text, artwork, shapes, and barcodes. Use the canvas and Properties panel for placement, or open two designs side by side in Split view.
-3. **Proof a sample.** Preview the output and check the edges, text, and barcode. On supported Windows printer setups, print a calibration sample and save offsets for that printer and stock.
+3. **Check print placement.** Use the canvas printable-area guide to check the artwork and barcode. On supported Windows printer setups, print a calibration sample and save offsets for that printer and stock.
 4. **Choose the output.** Send a job to a supported Windows printer, export an actual-size PDF for sheet printing, or map CSV columns to text and barcodes for a batch.
 5. **Save and reuse.** Name the design, keep it in the local library, or export an editable copy. Back up the library when moving between devices or browser profiles.
 
@@ -83,7 +83,7 @@ Choose the package matching your distribution and processor:
 
 | Distribution | Easiest install |
 | --- | --- |
-| Ubuntu | Open the `.deb` in your software installer, or run `sudo apt install ./label-it_0.1.6_amd64.deb` from the download folder. |
+| Ubuntu | Open the `.deb` in your software installer, or run `sudo apt install ./label-it_0.1.7_amd64.deb` from the download folder. |
 | Fedora | Extract the x86-64 portable archive and run `sh install.sh`. |
 | Arch and other desktops | Extract the x86-64 archive and run `sh install.sh` inside it as your regular user. The installer adds a launcher for your account. |
 
@@ -115,7 +115,7 @@ The container builds the Debian package and per-user archive. The copy command p
 
 ## Install on macOS
 
-Download **Label-IT-0.1.6-macOS-universal.dmg** from the [0.1.6 release](https://github.com/postmanpat-303/labelit/releases/tag/v0.1.6). Open the disk image and drag Label-IT into Applications. The app contains both Apple silicon and Intel binaries.
+Download **Label-IT-0.1.7-macOS-universal.dmg** from the [0.1.7 release](https://github.com/postmanpat-303/labelit/releases/tag/v0.1.7). Open the disk image and drag Label-IT into Applications. The app contains both Apple silicon and Intel binaries.
 
 The DMG uses ad-hoc signing. It has no Apple Developer ID signature or notarization, so macOS may block it under its security settings. GitHub Actions verified both architectures. A native installation and print test are pending. To print on macOS, export an exact-size PDF and choose **Actual Size** in the macOS print dialog.
 
@@ -154,7 +154,7 @@ Use **Save list** to keep an imported list on this device. Choose it later from 
 
 Label-IT remembers **Print resolution**, **Feed offset**, and **Sideways offset** for each printer and stock size. Under **Calibrate stock**, print one test and compare the frame on the paper with the preview. Use **Move up** or **Move down** to preview a 0.1 mm adjustment relative to the last test. Print again to check the change, then choose **Looks good** to save it. Use **Enter measured gaps** to calculate feed and sideways corrections from all four margins.
 
-Use **Printer and stock setups** to save or switch combinations in one place. **Print preview** shows the output raster with the printer offsets applied. Choose **Actual dots** to inspect it at one display pixel per raster dot.
+Use **Printer and stock setups** to save or switch combinations in one place. The editor shows the printable area when the selected printer reports it.
 
 Set **Corner radius (mm)** in **Label stock** to match rounded stock, or use 0 for square corners. Label-IT masks artwork outside the curve in the print raster and PDF. **Print tone** defaults to black-and-white thermal dots for Zebra queues and driver-managed colour for other printers. Preview, direct print, and CSV jobs share the same raster processing. Physical tone and alignment still depend on printhead settings, stock, and calibration.
 
@@ -200,7 +200,7 @@ For a photo, **Fit image to print area** leaves a safety margin. **Use full prin
 
 In **Properties**, use **Align to label** to place a selected element against an edge or centre it. Label-IT warns when a barcode or its required blank margins extend past the label. For direct printing it also checks whether your printer offsets would clip the barcode.
 
-In the left panel, click a thumbnail under **Library** to open a saved label. Use **New design** for a blank label, **Duplicate** to start from a copy, or **Design name** to rename it. Changes save automatically in this browser. Switch to **Properties** to edit the selected element.
+In the left panel, click a thumbnail under **Library** to open a saved label. Use **New design** for a blank label, **Duplicate** to start from a copy, or **Design name** to rename it. Changes save automatically in this browser. Opening a design or clicking its canvas brings **Properties** into view.
 
 Use **Search designs** to search by name, text, or barcode value. In the desktop app, **Ctrl+F** opens the search field. Mark the current design as a **Favourite** to keep it at the top, or use **Favourites only** to hide other designs.
 
@@ -226,6 +226,8 @@ Choose **Individual labels** and match the design dimensions to your roll. In th
 The dashed printable border is a canvas guide. The B1 crops artwork at its printable edge and keeps the original design intact. Keep barcodes and their blank margins inside the guide for reliable scanning.
 
 This first Bluetooth workflow targets the standard **203 dpi B1**. Android browser testing requires Chrome and HTTPS. A native Android app remains a separate milestone.
+
+Enter **Copies** beside the main Print button to repeat the same label. Leave it blank for one copy.
 
 ## Roadmap
 

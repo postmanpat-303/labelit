@@ -2,7 +2,7 @@ import { setupCsvPrinting } from "./csv-print.mjs";
 import { windowsB1Transport } from "./b1-windows-transport.mjs";
 import { downloadLibraryFile, fileName, isPrintProfileKey, readBackup, readDesignEntry } from "./library-files.mjs";
 import { historyEntries, rememberJob } from "./print-history.mjs";
-import { cornerRadius, finishPrintRaster, insideStock, previewOnStock, printTone } from "./print-raster.mjs";
+import { cornerRadius, finishPrintRaster, insideStock, printTone } from "./print-raster.mjs";
 import { thermalPrinterProfile } from "./thermal-printers.mjs";
 import { readGlabelsDesign } from "./glabels-import.mjs";
 import { inkjetStocks, numberedDesign, numberedFields, planInkjetSheets, searchInkjetStocks, stockPositions } from "./inkjet-sheets.mjs";
@@ -437,8 +437,9 @@ function createGalleryCard(entry, index) {
     drawLabel(thumbnail.getContext("2d"), design, thumbnail.width, thumbnail.height, assets);
   }
   open.onclick = () => {
-    if (index !== library.active) openDesign(index);
-    galleryCards.get(index)?.open.focus();
+    if (index !== library.active && !openDesign(index)) return;
+    showInspector("properties");
+    canvas.focus({ preventScroll: true });
   };
   update();
   return { card, open, update };
@@ -499,7 +500,8 @@ function renderOpenDesigns() {
     select.title = entry.name;
     if (index === library.active) select.setAttribute("aria-current", "true");
     select.onclick = () => {
-      if (index !== library.active) openDesign(index);
+      if (index !== library.active && !openDesign(index)) return;
+      showInspector("properties");
       openDesignBar.querySelector('[aria-current="true"]')?.focus({ preventScroll: true });
     };
     tab.append(select);
@@ -751,6 +753,7 @@ function openDesign(active, designs = library.designs) {
   controls.status.textContent = "";
   syncControls();
   syncLibraryControls();
+  showInspector("properties");
   requestAnimationFrame(() => {
     if (library.active === active) stageViewport.scrollTo(view.scrollLeft ?? 0, view.scrollTop ?? 0);
   });
@@ -1336,7 +1339,7 @@ function showPieMenu(index, clientX, clientY, point) {
 let piePage = "element";
 let pieParent;
 const pieShortLabels = {
-  barcode: "Barcode", image: "Image", designs: "Find", proof: "Preview",
+  barcode: "Barcode", image: "Image", designs: "Find",
   align: "Align", front: "To front", back: "To back", group: "Group",
   "y-0": "Top", "x-1": "Right", "y-0.5": "Middle", "y-1": "Bottom", "x-0": "Left", "x-0.5": "Centre"
 };
@@ -1356,7 +1359,7 @@ function setPiePage(page) {
     ],
     insert: [
       ["text", "T", "Add text"], ["barcode", "▥", "Add barcode"], paste,
-      ["image", "▧", "Add image"], ["designs", "▤", "Find designs"], ["proof", "◉", "Print preview"]
+      ["image", "▧", "Add image"], ["designs", "▤", "Find designs"]
     ],
     arrange: [
       ["align", "↔", "Align to label", locked],
@@ -1437,7 +1440,6 @@ for (const item of pieItems) {
     if (action === "text") return pastePoint ? startInlineText(-1, pastePoint) : controls.add.click();
     if (action === "barcode") return controls["add-barcode"].click();
     if (action === "image") return controls["add-image"].click();
-    if (action === "proof") return document.querySelector("#print-proof-open").click();
     if (action === "designs") {
       highlightPieInspector("designs");
       controls["design-search"].focus();
@@ -1860,6 +1862,7 @@ function barcodeWidthScale(element, factor) {
 
 function startPointer(event, ghostHandle) {
   if (event.button !== 0 || drag) return;
+  showInspector("properties");
   const fromGhost = event.currentTarget === ghostSelection || !!ghostHandle;
   if (fromGhost) event.preventDefault();
   canvas.focus({ preventScroll: true });
@@ -2639,6 +2642,8 @@ function validB1Stock(design) {
 
 async function printB1(reconnect = false) {
   if (b1Busy || (!reconnect && b1Print.disabled)) return;
+  if (invoke && !copies.reportValidity()) return;
+  const count = invoke ? outputCopies() : 1;
   const status = invoke ? b1JobStatus : b1Status;
   const wasReady = !b1Print.disabled;
   b1Scan.disabled = b1Device.disabled = b1Connect.disabled = b1Print.disabled = true;
@@ -2647,6 +2652,7 @@ async function printB1(reconnect = false) {
   let url;
   let stage = "Preparing label";
   let attemptedConnection = false;
+  const previousTimeout = b1Driver.PAGE_WAIT_MS;
   try {
     status.textContent = `${stage}…`;
     finishInlineText(true);
@@ -2674,11 +2680,15 @@ async function printB1(reconnect = false) {
     stage = "Sending label to the B1";
     attemptedConnection = true;
     status.textContent = `${stage}…`;
+    if (count > 1) {
+      // Allow for feeding between copies as well as printing the artwork.
+      b1Driver.PAGE_WAIT_MS = Math.max(previousTimeout, 10000 + count * (design.height + 10) * 100);
+    }
     await b1Driver.printImage(url, {
-      model: b1Model, size: { w_px: width, h_px: raster.height, dpi: 203 }, copies: 1,
+      model: b1Model, size: { w_px: width, h_px: raster.height, dpi: 203 }, copies: count,
       onProgress: message => { status.textContent = message; }
     });
-    status.textContent = "The B1 acknowledged the label.";
+    status.textContent = count === 1 ? "The B1 acknowledged the label." : `The B1 acknowledged ${count} labels.`;
     if (invoke) {
       await b1Driver.disconnect();
       b1Status.textContent = "B1 selected. Label-IT reconnects when you print.";
@@ -2688,6 +2698,7 @@ async function printB1(reconnect = false) {
     if (attemptedConnection) await b1Driver.disconnect();
     else b1Print.disabled = !wasReady;
   } finally {
+    b1Driver.PAGE_WAIT_MS = previousTimeout;
     if (url) URL.revokeObjectURL(url);
     b1Busy = false;
     b1Scan.disabled = b1Device.disabled = b1Connect.disabled = false;
@@ -2768,6 +2779,7 @@ if (invoke) {
 controls.print.hidden = !invoke;
 const printer = document.querySelector("#printer");
 const copies = document.querySelector("#print-copies");
+const outputCopies = () => copies.value === "" ? 1 : copies.valueAsNumber;
 const printTarget = document.querySelector("#print-target");
 const barcodeWarning = document.querySelector("#barcode-warning");
 const printActivity = document.querySelector("#print-activity");
@@ -2886,11 +2898,15 @@ function updatePrintTarget() {
   document.querySelector("#stock-filter-field").hidden = isSheet || useB1;
   controls.print.textContent = useB1 ? "Print to B1" : label.media === "inkjet" ? "Sheet print"
     : label.media === "sheet" ? "Export sheet PDF" : "Print";
-  document.querySelector("#print-copies-field").hidden = useB1;
+  document.querySelector("#print-copies-field").hidden = isSheet;
+  copies.disabled = useB1 && b1Busy;
   document.querySelector("#csv-open").hidden = isSheet || useB1;
   if (useB1) {
     controls.print.disabled = b1Busy;
-    printTarget.textContent = "NIIMBOT B1 · Bluetooth · 1 copy";
+    const count = outputCopies();
+    printTarget.textContent = copies.validity.valid
+      ? `NIIMBOT B1 · Bluetooth · ${count === 1 ? "1 copy" : `${count} copies`}`
+      : "NIIMBOT B1 · Bluetooth";
     return;
   }
   if (label.media === "inkjet") {
@@ -2901,7 +2917,7 @@ function updatePrintTarget() {
   const stock = controls.preset.value === "custom"
     ? `${label.width} × ${label.height} mm`
     : controls.preset.selectedOptions[0].textContent;
-  const count = copies.valueAsNumber;
+  const count = outputCopies();
   document.querySelector("#printer-settings-target").textContent = printer.value
     ? `${printer.value} · ${label.width} × ${label.height} mm` : "Select a printer";
   printTarget.textContent = printer.value && copies.validity.valid
@@ -3538,7 +3554,7 @@ async function printLabel(calibration = false) {
     const targetPrinter = printer.value;
     const targetSummary = printTarget.textContent;
     const printerName = new TextEncoder().encode(targetPrinter);
-    const count = calibration ? 1 : copies.valueAsNumber;
+    const count = calibration ? 1 : outputCopies();
     const feedMm = feedOffset.valueAsNumber;
     const sidewaysMm = sidewaysOffset.valueAsNumber;
     const design = structuredClone(currentDesign());
@@ -3677,84 +3693,6 @@ if (invoke) setupCsvPrinting({
 controls.print.onclick = () => printLabel();
 printCalibration.onclick = () => printLabel(true);
 
-const proofDialog = document.querySelector("#print-proof-dialog");
-const proofFrame = document.querySelector("#print-proof-frame");
-const proofZoom = document.querySelector("#print-proof-zoom");
-const proofSend = document.querySelector("#print-proof-send");
-const proofStatus = document.querySelector("#print-proof-status");
-const proofCanvas = document.querySelector("#print-proof-canvas");
-let proofRequest = 0;
-proofSend.hidden = !invoke;
-document.querySelector("#print-proof-open").onclick = async () => {
-  if (label.media === "inkjet") return openInkjetSheet();
-  finishInlineText(true);
-  const version = ++proofRequest;
-  const design = structuredClone(currentDesign());
-  const bluetooth = usesB1Preview(design);
-  const hasPrinter = Boolean(invoke && printer.value && !bluetooth);
-  if (bluetooth) design.dpi = 203;
-  else if (hasPrinter && printDpi.value) design.dpi = Number(printDpi.value);
-  const validOffsets = !hasPrinter || offsetControls.every(input => input.validity.valid);
-  const calibrated = printOffsets(design, hasPrinter && validOffsets ? feedOffset.valueAsNumber : 0,
-    hasPrinter && validOffsets ? sidewaysOffset.valueAsNumber : 0);
-  const tone = bluetooth ? "thermal" : printTone(toneControl.value, hasPrinter ? printer.value : "");
-  const zebra = hasPrinter && usesFullSizeZebra(design, printer.value, tone);
-  const offset = zebra ? printOffsets(design, 0, 0) : calibrated;
-  proofFrame.removeAttribute("data-actual");
-  proofZoom.setAttribute("aria-pressed", "false");
-  proofZoom.textContent = "Actual dots";
-  proofStatus.textContent = "Preparing preview…";
-  proofSend.disabled = true;
-  proofCanvas.hidden = true;
-  document.querySelector("#print-proof-summary").textContent = `${design.width} × ${design.height} mm · ${design.dpi} dpi${zebra && validOffsets ? ` · Zebra feed ${feedOffset.valueAsNumber.toFixed(1)} mm` : tone === "thermal" ? " · Thermal dots" : ""}${bluetooth ? " · NIIMBOT B1 Bluetooth" : hasPrinter ? ` · ${printer.value}` : ""}`;
-  proofDialog.showModal();
-  try {
-    const [raster, area] = await Promise.all([
-      renderOutput(design, undefined, false),
-      hasPrinter && !zebra ? invoke("printable_area", {
-        printer: printer.value,
-        widthTenths: Math.round(design.width * 10),
-        heightTenths: Math.round(design.height * 10),
-      }).catch(() => null) : null,
-    ]);
-    if (!proofDialog.open || proofRequest !== version) return;
-    const frame = finishPrintRaster(raster, design, offset, tone);
-    const b1Geometry = bluetooth ? b1RasterArea(raster.width, design) : null;
-    const printableArea = b1Geometry?.area ?? area;
-    paintPrintPreview(proofCanvas, printableArea
-      ? previewOnStock(frame, design, offset, printableArea, raster.getContext("2d")) : frame, design);
-    let b1Warning = "";
-    if (bluetooth && !validB1Stock(design)) {
-      b1Warning = "Choose individual labels, 20–50 mm wide and 20–200 mm long.";
-    } else if (b1Geometry) {
-      try { checkB1Barcode(raster.getContext("2d"), design, b1Geometry.area); }
-      catch (error) { b1Warning = error.message; }
-    }
-    const context = proofCanvas.getContext("2d");
-    proofCanvas.hidden = false;
-    const clipped = barcodeWouldClip(context, design)
-      || barcodeWouldClip(context, design, offset.sidewaysMm, offset.feedMm);
-    const textOverflow = textBoxOverflows(context, design);
-    const denseBarcode = barcodeTooSmall(design);
-    proofStatus.textContent = b1Warning || (clipped ? "A barcode or its blank margins are clipped."
-      : denseBarcode ? `Enlarge the QR Code or Data Matrix for ${design.dpi} dpi output.`
-      : textOverflow ? "Text does not fit its text box at the minimum font size."
-      : !validOffsets ? "Check the printer offsets in Label setup."
-      : imageWouldClip(context, design, offset, printableArea ?? undefined) ? "Artwork outside the printable border is cropped."
-      : hasPrinter && !zebra && !area ? "The Windows driver’s printable area could not be read. This preview shows the image sent to the driver." : "");
-    proofSend.disabled = design.media === "sheet" || (!hasPrinter && !bluetooth) || !validOffsets || clipped
-      || denseBarcode || textOverflow || Boolean(b1Warning) || controls.print.disabled;
-  } catch (error) {
-    if (proofDialog.open && proofRequest === version) proofStatus.textContent = error.message;
-  }
-};
-document.querySelector("#print-proof-close").onclick = () => proofDialog.close();
-proofZoom.onclick = () => {
-  const actual = proofFrame.toggleAttribute("data-actual");
-  proofZoom.setAttribute("aria-pressed", String(actual));
-  proofZoom.textContent = actual ? "Fit to window" : "Actual dots";
-};
-proofSend.onclick = () => { proofDialog.close(); controls.print.click(); };
 reprint.onclick = async () => {
   if (!lastLabelJob || controls.print.disabled) return;
   setPrintBusy(true);

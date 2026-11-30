@@ -19,32 +19,6 @@ export function printTone(mode, printerName) {
 
 // Calibration moves the artwork in the driver page to compensate for the
 // printer's displacement of that page relative to the physical stock.
-export function previewOnStock(frame, design, offset, area, context) {
-  const { width, height } = frame;
-  const result = context.createImageData(width, height);
-  result.data.fill(255);
-  const radius = cornerRadius(design);
-  const [left, top, right, bottom] = area;
-  for (let y = 0; y < height; y++) {
-    const sourceY = y + offset.y;
-    const pageY = (sourceY + 0.5) * design.height / height;
-    if (sourceY < 0 || sourceY >= height || pageY < top || pageY >= bottom) continue;
-    for (let x = 0; x < width; x++) {
-      const sourceX = x + offset.x;
-      const pageX = (sourceX + 0.5) * design.width / width;
-      if (sourceX < 0 || sourceX >= width || pageX < left || pageX >= right) continue;
-      if (!insideStock((x + 0.5) * design.width / width, (y + 0.5) * design.height / height,
-        design.width, design.height, radius)) continue;
-      const from = (sourceY * width + sourceX) * 4;
-      const to = (y * width + x) * 4;
-      result.data[to] = frame.data[from];
-      result.data[to + 1] = frame.data[from + 1];
-      result.data[to + 2] = frame.data[from + 2];
-    }
-  }
-  return result;
-}
-
 export function finishPrintRaster(canvas, design, offset, tone) {
   const { width, height } = canvas;
   const frame = canvas.getContext("2d").getImageData(-offset.x, -offset.y, width, height);
