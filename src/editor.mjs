@@ -1,4 +1,5 @@
 import { setupCsvPrinting } from "./csv-print.mjs";
+import { windowsB1Transport } from "./b1-windows-transport.mjs";
 import { downloadLibraryFile, fileName, isPrintProfileKey, readBackup, readDesignEntry } from "./library-files.mjs";
 import { historyEntries, rememberJob } from "./print-history.mjs";
 import { cornerRadius, finishPrintRaster, insideStock, previewOnStock, printTone } from "./print-raster.mjs";
@@ -194,6 +195,7 @@ function drawPreview() {
     previewDesign = { ...design, elements: design.elements.filter((_, index) => index !== inlineEdit.index) };
   }
   drawLabel(context, previewDesign, pixelWidth, pixelHeight, loadImages(design));
+  drawPrintableBorder(context, design, scale);
   updateBarcodeWarning(context, design);
   drawRulers(design, width, height);
   if (drag?.guides) drawAlignmentGuides(context, design, scale, drag.guides);
@@ -1801,8 +1803,10 @@ function resizeFromCorner(point, proportional) {
   const linearBarcode = origin.type === "barcode" && !["qrcode", "datamatrix"].includes(origin.format);
   let properties;
   if (origin.type === "shape") {
-    const factor = proportional ? 1 + (widthChange * bounds.width + heightChange * bounds.height)
-      / (bounds.width ** 2 + bounds.height ** 2) : undefined;
+    const factor = proportional ? Math.max(1 / bounds.width, 0.2 / bounds.height, Math.min(
+      220 / bounds.width, 300 / bounds.height,
+      1 + (widthChange * bounds.width + heightChange * bounds.height) / (bounds.width ** 2 + bounds.height ** 2)
+    )) : undefined;
     properties = {
       size: roundPosition(Math.max(1, Math.min(220, proportional ? bounds.width * factor : bounds.width + widthChange))),
       height: roundPosition(Math.max(0.2, Math.min(300, proportional ? bounds.height * factor : bounds.height + heightChange)))
@@ -1810,8 +1814,20 @@ function resizeFromCorner(point, proportional) {
   } else if (proportional || (origin.type === "barcode" && !linearBarcode)) {
     const distance = widthChange * bounds.width + heightChange * bounds.height;
     const diagonalSquared = bounds.width ** 2 + bounds.height ** 2;
-    const factor = 1 + distance / diagonalSquared;
+    let factor = 1 + distance / diagonalSquared;
+    if (isText(origin) && origin.wrapWidth) {
+      factor = Math.max(1 / origin.wrapWidth, Math.min(220 / origin.wrapWidth, factor));
+      if (origin.fitHeight) factor = Math.max(1 / origin.fitHeight, Math.min(300 / origin.fitHeight, factor));
+    }
     properties = { size: scaledSize(origin, factor) };
+    if (isText(origin) && origin.wrapWidth) {
+      const scale = properties.size / origin.size;
+      properties.wrapWidth = Math.max(1, Math.min(220, origin.wrapWidth * scale));
+      if (origin.fitHeight) {
+        properties.fitHeight = Math.max(1, Math.min(300, origin.fitHeight * scale));
+        properties.minimumSize = Math.max(1, Math.min(properties.size, (origin.minimumSize ?? 2) * scale));
+      }
+    }
     if (linearBarcode) properties.scaleX = barcodeWidthScale(origin, factor);
   } else if (linearBarcode) {
     properties = {
@@ -1911,6 +1927,7 @@ canvas.onpointermove = event => {
   }
   if (drag.id !== event.pointerId) return;
   if (drag.handle) {
+    drag.resizePoint = point;
     drag.position = resizeFromCorner(point, event.shiftKey);
   } else {
     const x = drag.bounds.x + point.x - drag.point.x;
@@ -1925,6 +1942,14 @@ canvas.onpointermove = event => {
   }
   schedulePreview();
 };
+
+function updateResizeModifier(event) {
+  if (!drag?.handle || !drag.resizePoint || !["Control", "Shift"].includes(event.key)) return;
+  drag.position = resizeFromCorner(drag.resizePoint, event.shiftKey);
+  schedulePreview();
+}
+document.addEventListener("keydown", updateResizeModifier);
+document.addEventListener("keyup", updateResizeModifier);
 
 function endDrag(event) {
   if (drag?.id !== event.pointerId) return;
@@ -2487,6 +2512,191 @@ controls.export.onclick = exportPdf;
 const nativeInvoke = window.__TAURI__?.core.invoke;
 const platform = nativeInvoke ? await nativeInvoke("desktop_platform") : "web";
 const invoke = platform === "windows" ? nativeInvoke : undefined;
+const b1Print = document.querySelector("#b1-print");
+const b1Connect = document.querySelector("#b1-connect");
+const b1Status = document.querySelector("#b1-status");
+const b1JobStatus = document.querySelector("#b1-job-status");
+const b1Scan = document.querySelector("#b1-scan");
+const b1Device = document.querySelector("#b1-device");
+const outputPrinter = document.querySelector("#output-printer");
+let b1Driver;
+const lastOutputKey = "labelit-last-output";
+const lastB1Key = "labelit-last-b1";
+let b1Selected = Boolean(invoke && localStorage.getItem(lastOutputKey) === "bluetooth-b1");
+let b1Busy = false;
+const b1Model = { name_prefixes: ["B1", "NIIMBOT B1"], task: "b1", density: 3, label_type: 1, speed: 1 };
+let b1RadioAvailable;
+// Driver pinned to iscarelli/niimbot-web-bluetooth commit 50801f40bc91a5bde782451c0e45b7e4e826f729.
+function setupB1Bluetooth() {
+  if (!window.Niimbot) return;
+  if (invoke) {
+    b1Print.hidden = true;
+    b1Driver = window.Niimbot.create(windowsB1Transport(invoke, () => ({
+      id: b1Device.value, name: b1Device.selectedOptions[0]?.textContent
+    }), () => {
+      if (b1Device.disabled) return;
+      b1Print.disabled = true;
+      b1Status.textContent = "The B1 disconnected. Turn it on and choose Print to B1 to reconnect.";
+      updatePrintTarget();
+    }));
+    b1Scan.hidden = false;
+    b1Status.textContent = "Turn on the printer and choose Find nearby B1 printers.";
+    if (b1Selected && localStorage.getItem(lastB1Key)) b1Scan.click();
+    return;
+  }
+  if (!window.Niimbot.isSupported()) return;
+  b1Driver = window.Niimbot;
+  b1Connect.disabled = false;
+  b1Status.textContent = "Turn on the printer, then choose Connect B1 and select it in the browser’s Bluetooth list.";
+  navigator.bluetooth.getAvailability?.().then(available => {
+    b1RadioAvailable = available;
+  }).catch(() => {});
+}
+b1Scan.onclick = async () => {
+  b1Scan.disabled = b1Connect.disabled = b1Print.disabled = true;
+  outputPrinter.disabled = true;
+  b1Device.closest("label").hidden = true;
+  b1Device.replaceChildren();
+  b1Status.textContent = "Scanning for nearby B1 printers…";
+  try {
+    await b1Driver.disconnect();
+    const devices = await invoke("b1_scan");
+    b1Device.replaceChildren(...devices.map(([id, name]) => new Option(name, id)));
+    const remembered = localStorage.getItem(lastB1Key);
+    const match = devices.find(([, name]) => name === remembered);
+    if (match) b1Device.value = match[0];
+    else if (devices.length > 1 || (remembered && devices.length)) {
+      b1Device.prepend(new Option("Select a B1", ""));
+      b1Device.value = "";
+    }
+    b1Device.closest("label").hidden = !devices.length;
+    b1Connect.disabled = !b1Device.value;
+    b1Status.textContent = match ? "Last-used B1 found. Choose Print to B1 when ready."
+      : devices.length ? "Select your B1 and choose Connect B1."
+      : "No B1 found. Turn it on, close other apps connected to it, and scan again.";
+  } catch (error) {
+    b1Status.textContent = error.message ?? String(error);
+  } finally {
+    b1Scan.disabled = false;
+    outputPrinter.disabled = false;
+  }
+};
+b1Device.onchange = () => {
+  b1Print.disabled = true;
+  b1Connect.disabled = !b1Device.value;
+  b1Status.textContent = "Choose Connect B1 to use the selected printer.";
+};
+
+b1Connect.onclick = async () => {
+  b1Scan.disabled = b1Device.disabled = b1Connect.disabled = b1Print.disabled = true;
+  outputPrinter.disabled = true;
+  b1Status.textContent = "Looking for the B1…";
+  try {
+    if (invoke) await b1Driver.disconnect();
+    const printer = await b1Driver.identify(b1Model);
+    if (printer?.modelId !== 4096) throw new Error("Select a standard NIIMBOT B1 (203 dpi).");
+    if (invoke) {
+      await b1Driver.disconnect();
+      localStorage.setItem(lastB1Key, b1Device.selectedOptions[0].textContent);
+      b1Selected = true;
+      updatePrintTarget();
+    }
+    b1Print.disabled = false;
+    b1Status.textContent = invoke ? "B1 ready. Label-IT connects when you print."
+      : "B1 connected. Match the label size to your roll before printing.";
+  } catch (error) {
+    await b1Driver.disconnect();
+    if (b1RadioAvailable === false) {
+      b1Status.textContent = "This browser reports Bluetooth unavailable. Turn on Bluetooth in Windows and open the preview directly in Edge or Chrome.";
+    } else if (error.name === "NotFoundError") {
+      b1Status.textContent = `The Bluetooth chooser closed without selecting a printer. Open the preview directly in Edge or Chrome. If the list is empty, close the NIIMBOT mobile app and restart the printer. (${error.message || error.name})`;
+    } else {
+      b1Status.textContent = `Bluetooth connection failed (${error.name ?? "Error"}). ${error.message ?? String(error)}`;
+    }
+  } finally {
+    b1Scan.disabled = b1Device.disabled = b1Connect.disabled = false;
+    outputPrinter.disabled = false;
+  }
+};
+
+function b1RasterArea(pixelWidth, design) {
+  const width = Math.min(384, pixelWidth);
+  const left = Math.floor((pixelWidth - width) / 2);
+  const dotWidth = design.width / pixelWidth;
+  return { width, left, area: [left * dotWidth, 0, (left + width) * dotWidth, design.height] };
+}
+
+function checkB1Barcode(context, design, area) {
+  if (barcodeWouldClip(context, { ...design, width: area[2] - area[0] }, -area[0])) {
+    throw new Error("Move the barcode and its blank margins away from the label edges.");
+  }
+}
+
+function validB1Stock(design) {
+  return (design.media ?? "label") === "label" && design.width >= 20 && design.width <= 50
+    && design.height >= 20 && design.height <= 200;
+}
+
+async function printB1(reconnect = false) {
+  if (b1Busy || (!reconnect && b1Print.disabled)) return;
+  const status = invoke ? b1JobStatus : b1Status;
+  const wasReady = !b1Print.disabled;
+  b1Scan.disabled = b1Device.disabled = b1Connect.disabled = b1Print.disabled = true;
+  b1Busy = true;
+  if (invoke) updatePrintTarget();
+  let url;
+  let stage = "Preparing label";
+  let attemptedConnection = false;
+  try {
+    status.textContent = `${stage}…`;
+    finishInlineText(true);
+    const design = { ...structuredClone(currentDesign()), dpi: 203 };
+    if (!validB1Stock(design)) {
+      throw new Error("Choose individual labels, 20–50 mm wide and 20–200 mm long.");
+    }
+    const rendered = await renderOutput(design);
+    const frame = finishPrintRaster(rendered, design, { x: 0, y: 0 }, "thermal");
+    const geometry = b1RasterArea(rendered.width, design);
+    const { width, left } = geometry;
+    checkB1Barcode(rendered.getContext("2d"), design, geometry.area);
+    const raster = new OffscreenCanvas(width, rendered.height);
+    raster.getContext("2d").putImageData(frame, -left, 0);
+    url = URL.createObjectURL(await raster.convertToBlob());
+    if (invoke || reconnect) {
+      stage = "Connecting to the B1";
+      status.textContent = `${stage}…`;
+      attemptedConnection = true;
+      await b1Driver.disconnect();
+      const printer = await b1Driver.identify(b1Model);
+      if (printer?.modelId !== 4096) throw new Error("Select a standard NIIMBOT B1 (203 dpi).");
+      if (invoke) localStorage.setItem(lastB1Key, b1Device.selectedOptions[0].textContent);
+    }
+    stage = "Sending label to the B1";
+    attemptedConnection = true;
+    status.textContent = `${stage}…`;
+    await b1Driver.printImage(url, {
+      model: b1Model, size: { w_px: width, h_px: raster.height, dpi: 203 }, copies: 1,
+      onProgress: message => { status.textContent = message; }
+    });
+    status.textContent = "The B1 acknowledged the label.";
+    if (invoke) {
+      await b1Driver.disconnect();
+      b1Status.textContent = "B1 selected. Label-IT reconnects when you print.";
+    } else b1Print.disabled = false;
+  } catch (error) {
+    status.textContent = `${stage} failed. ${error.message ?? String(error)}`;
+    if (attemptedConnection) await b1Driver.disconnect();
+    else b1Print.disabled = !wasReady;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+    b1Busy = false;
+    b1Scan.disabled = b1Device.disabled = b1Connect.disabled = false;
+    if (invoke) updatePrintTarget();
+  }
+}
+b1Print.onclick = () => printB1();
+if (document.readyState === "complete") setupB1Bluetooth();
+else window.addEventListener("load", setupB1Bluetooth, { once: true });
 if (platform === "linux") {
   const shortcuts = document.querySelector("#linux-shortcuts-dialog");
   const openShortcuts = document.querySelector("#linux-shortcuts-open");
@@ -2662,6 +2872,27 @@ function refreshPrintSetups() {
 }
 
 function updatePrintTarget() {
+  const isSheet = label.media === "inkjet" || label.media === "sheet";
+  const useB1 = b1Selected && !isSheet;
+  b1JobStatus.hidden = !useB1;
+  const b1Panel = document.querySelector("#b1-bluetooth");
+  b1Panel.hidden = !useB1;
+  if (useB1) b1Panel.open = true;
+  outputPrinter.value = b1Selected ? "bluetooth-b1" : printer.value ? `windows:${printer.value}` : "";
+  outputPrinter.disabled = b1Busy;
+  document.querySelector("#output-printer-field").hidden = isSheet;
+  document.querySelector("#add-label-printer").hidden = isSheet || useB1;
+  document.querySelector("#print-options").hidden = isSheet || useB1;
+  document.querySelector("#stock-filter-field").hidden = isSheet || useB1;
+  controls.print.textContent = useB1 ? "Print to B1" : label.media === "inkjet" ? "Sheet print"
+    : label.media === "sheet" ? "Export sheet PDF" : "Print";
+  document.querySelector("#print-copies-field").hidden = useB1;
+  document.querySelector("#csv-open").hidden = isSheet || useB1;
+  if (useB1) {
+    controls.print.disabled = b1Busy;
+    printTarget.textContent = "NIIMBOT B1 · Bluetooth · 1 copy";
+    return;
+  }
   if (label.media === "inkjet") {
     controls.print.disabled = false;
     printTarget.textContent = `${activeInkjetStock().name} · ${activeInkjetStock().paper}`;
@@ -2676,6 +2907,71 @@ function updatePrintTarget() {
   printTarget.textContent = printer.value && copies.validity.valid
     ? `${printer.value} · ${stock} · ${count === 1 ? "1 copy" : `${count} copies`}`
     : "";
+}
+
+let canvasDriverArea;
+const b1Panel = document.querySelector("#b1-bluetooth");
+b1Panel.addEventListener("toggle", schedulePreview);
+
+function usesB1Preview(design) {
+  return (design.media ?? "label") === "label" && (b1Selected || (!invoke && b1Panel.open && Boolean(b1Driver)));
+}
+
+function canvasPrintableArea(design) {
+  if (usesB1Preview(design)) {
+    return validB1Stock(design) ? b1RasterArea(Math.round(design.width * 203 / millimetresPerInch), design).area : null;
+  }
+  if (!invoke || !printer.value || ["inkjet", "sheet"].includes(design.media)) return null;
+  const device = printer.value;
+  const printDesign = { ...design, dpi: Number(printDpi.value) || design.dpi };
+  const tone = printTone(toneControl.value, device);
+  if (usesFullSizeZebra(printDesign, device, tone)) return [0, 0, design.width, design.height];
+  const widthTenths = Math.round(design.width * 10);
+  const heightTenths = Math.round(design.height * 10);
+  const key = JSON.stringify([device, widthTenths, heightTenths]);
+  if (canvasDriverArea?.key !== key) {
+    const request = { key, area: null };
+    canvasDriverArea = request;
+    void invoke("printable_area", { printer: device, widthTenths, heightTenths }).then(area => {
+      request.area = area;
+      if (canvasDriverArea === request) schedulePreview();
+    }).catch(() => {});
+  }
+  const offset = printOffsets(printDesign, feedOffset.valueAsNumber || 0, sidewaysOffset.valueAsNumber || 0);
+  return canvasDriverArea.area?.map((edge, index) => edge - (index % 2 ? offset.feedMm : offset.sidewaysMm));
+}
+
+function drawPrintableBorder(context, design, scale) {
+  const area = canvasPrintableArea(design);
+  const hint = document.querySelector("#print-border-help");
+  hint.hidden = !area;
+  if (!area) return;
+  const left = Math.max(0, area[0]);
+  const top = Math.max(0, area[1]);
+  const right = Math.min(design.width, area[2]);
+  const bottom = Math.min(design.height, area[3]);
+  if (right <= left || bottom <= top) return;
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, design.width, design.height);
+  context.rect(left, top, right - left, bottom - top);
+  context.fillStyle = "rgba(13, 18, 26, 0.55)";
+  context.fill("evenodd");
+  const inset = 0.75 / scale;
+  const x = Math.max(inset, left);
+  const y = Math.max(inset, top);
+  const w = Math.min(design.width - inset, right) - x;
+  const h = Math.min(design.height - inset, bottom) - y;
+  if (w > 0 && h > 0) {
+    context.lineWidth = 2.5 / scale;
+    context.strokeStyle = "#111822";
+    context.strokeRect(x, y, w, h);
+    context.lineWidth = 1.5 / scale;
+    context.strokeStyle = "#efbb6b";
+    context.setLineDash([4 / scale, 3 / scale]);
+    context.strokeRect(x, y, w, h);
+  }
+  context.restore();
 }
 
 async function checkQueue(job, remaining = 0) {
@@ -2895,7 +3191,7 @@ const driverGuide = document.querySelector("#open-driver-guide");
 const driverModel = document.querySelector("#open-driver-model");
 const driverStatus = document.querySelector("#open-driver-status");
 const driverNotes = {
-  niimgo: "niimgo is a standalone print tool. Its maintainers tested the B1 over USB on Linux. It does not create a Windows printer queue.",
+  "niimbot-windows": "Connect the powered-on B1 with a USB data cable. Download the B1 installer under Third-Party Software Drivers, then return here and select Refresh list. Choose the installed printer queue and match the stock to your roll.",
   niimprintx: "NiimPrintX is a separate print app that lists B21 support over USB and Bluetooth. Label-IT does not send jobs to it yet.",
   lprint: "LPrint can expose Zebra ZPL and EPL2 printers as IPP printers. Check the project’s setup instructions for your system.",
   "phomemo-tools": "phomemo-tools lists the M110 and M220 in its Linux CUPS driver. Check your model and Linux distribution before setup.",
@@ -2906,13 +3202,15 @@ const listPrinterNames = () => Array.from(printer.options, option => option.valu
 
 function updateDriverGuide() {
   document.querySelector("#open-driver-note").textContent = driverNotes[driverModel.value];
+  document.querySelector("#open-driver-project").textContent = driverModel.value === "niimbot-windows"
+    ? "Open NIIMBOT driver downloads" : "Open project documentation";
   driverStatus.textContent = "";
 }
 
 function suggestDriverProject(queueName) {
   const model = thermalPrinterProfile(queueName)?.name;
   switch (model) {
-    case "NIIMBOT B1": return "niimgo";
+    case "NIIMBOT B1": return "niimbot-windows";
     case "NIIMBOT B21": return "niimprintx";
     case "Phomemo M110":
     case "Phomemo M220": return "phomemo-tools";
@@ -2946,13 +3244,19 @@ async function refreshPrinters() {
   const names = await invoke("list_printers");
   const selected = printer.value || localStorage.getItem("labelit-printer");
   printer.replaceChildren(new Option("Select a printer", ""), ...names.map(name => new Option(name, name)));
-  printer.value = names.includes(selected) ? selected : "";
+  printer.value = !b1Selected && names.includes(selected) ? selected : "";
+  outputPrinter.replaceChildren(
+    new Option("Select a printer", ""),
+    new Option("NIIMBOT B1 · Bluetooth", "bluetooth-b1"),
+    ...names.map(name => new Option(name, `windows:${name}`))
+  );
   updateStockFilter();
   loadOffsets();
   refreshPrintSetups();
   updatePrintTarget();
   schedulePreview();
-  controls.print.disabled = names.length === 0;
+  controls.print.disabled = b1Selected && label.media !== "inkjet" && label.media !== "sheet"
+    ? b1Busy : names.length === 0 && label.media !== "inkjet";
   printCalibration.disabled = names.length === 0;
   return names;
 }
@@ -2982,10 +3286,34 @@ if (invoke) {
   controls.print.disabled = true;
   printer.onchange = () => {
     localStorage.setItem("labelit-printer", printer.value);
+    if (!b1Selected) localStorage.removeItem(lastOutputKey);
     updateStockFilter();
     loadOffsets();
     updatePrintTarget();
     schedulePreview();
+  };
+  outputPrinter.onchange = async () => {
+    const choice = outputPrinter.value;
+    if (choice === "bluetooth-b1") {
+      b1Selected = true;
+      localStorage.setItem(lastOutputKey, choice);
+      printer.value = "";
+      updateStockFilter();
+      updatePrintTarget();
+      schedulePreview();
+      return;
+    }
+    if (b1Selected) {
+      b1Selected = false;
+      b1Print.disabled = true;
+      outputPrinter.disabled = true;
+      await b1Driver?.disconnect();
+      b1Status.textContent = b1Device.value ? "Choose Connect B1 to use the selected printer."
+        : "Turn on the printer and choose Find nearby B1 printers.";
+    }
+    printer.value = choice.startsWith("windows:") ? choice.slice(8) : "";
+    controls.print.disabled = listPrinterNames().length === 0;
+    printer.onchange();
   };
   welcomeList.onchange = () => {
     const selected = welcomeList.querySelector(":checked");
@@ -3039,10 +3367,6 @@ if (invoke) {
   document.querySelector("#add-label-printer").onclick = () => openPrinterPicker(true);
   printersReady = refreshPrinters().catch(error => {
     controls.status.textContent = `Could not load printers. ${error}`;
-  }).then(() => {
-    if (!printerWelcome.open && !printer.value && !localStorage.getItem("labelit-printer-setup-seen")) {
-      openPrinterPicker(false);
-    }
   });
   copies.oninput = updatePrintTarget;
   for (const input of [...offsetControls, printDpi, toneControl]) {
@@ -3185,11 +3509,19 @@ async function printLabel(calibration = false) {
     controls.status.textContent = "Export a sheet PDF and print at Actual size to check alignment.";
     return;
   }
+  if (!calibration && b1Selected) {
+    if (b1Busy) return;
+    document.querySelector("#b1-bluetooth").open = true;
+    if (!b1Device.value || b1Connect.disabled) {
+      b1Status.textContent = "Select the B1 and wait for the Bluetooth connection to finish.";
+      return;
+    }
+    return printB1(b1Print.disabled);
+  }
   if (!invoke || controls.print.disabled) return;
   if (!printer.value) {
-    controls.status.textContent = "Select a printer in Label setup.";
-    printerSettings.open = true;
-    printer.focus();
+    controls.status.textContent = "Select a printer under Output.";
+    outputPrinter.focus();
     return;
   }
   if (!calibration && !copies.reportValidity()) return;
@@ -3358,12 +3690,14 @@ document.querySelector("#print-proof-open").onclick = async () => {
   finishInlineText(true);
   const version = ++proofRequest;
   const design = structuredClone(currentDesign());
-  const hasPrinter = Boolean(invoke && printer.value);
-  if (hasPrinter && printDpi.value) design.dpi = Number(printDpi.value);
+  const bluetooth = usesB1Preview(design);
+  const hasPrinter = Boolean(invoke && printer.value && !bluetooth);
+  if (bluetooth) design.dpi = 203;
+  else if (hasPrinter && printDpi.value) design.dpi = Number(printDpi.value);
   const validOffsets = !hasPrinter || offsetControls.every(input => input.validity.valid);
   const calibrated = printOffsets(design, hasPrinter && validOffsets ? feedOffset.valueAsNumber : 0,
     hasPrinter && validOffsets ? sidewaysOffset.valueAsNumber : 0);
-  const tone = printTone(toneControl.value, hasPrinter ? printer.value : "");
+  const tone = bluetooth ? "thermal" : printTone(toneControl.value, hasPrinter ? printer.value : "");
   const zebra = hasPrinter && usesFullSizeZebra(design, printer.value, tone);
   const offset = zebra ? printOffsets(design, 0, 0) : calibrated;
   proofFrame.removeAttribute("data-actual");
@@ -3372,7 +3706,7 @@ document.querySelector("#print-proof-open").onclick = async () => {
   proofStatus.textContent = "Preparing preview…";
   proofSend.disabled = true;
   proofCanvas.hidden = true;
-  document.querySelector("#print-proof-summary").textContent = `${design.width} × ${design.height} mm · ${design.dpi} dpi${zebra && validOffsets ? ` · Zebra feed ${feedOffset.valueAsNumber.toFixed(1)} mm` : tone === "thermal" ? " · Thermal dots" : ""}${hasPrinter ? ` · ${printer.value}` : ""}`;
+  document.querySelector("#print-proof-summary").textContent = `${design.width} × ${design.height} mm · ${design.dpi} dpi${zebra && validOffsets ? ` · Zebra feed ${feedOffset.valueAsNumber.toFixed(1)} mm` : tone === "thermal" ? " · Thermal dots" : ""}${bluetooth ? " · NIIMBOT B1 Bluetooth" : hasPrinter ? ` · ${printer.value}` : ""}`;
   proofDialog.showModal();
   try {
     const [raster, area] = await Promise.all([
@@ -3385,22 +3719,31 @@ document.querySelector("#print-proof-open").onclick = async () => {
     ]);
     if (!proofDialog.open || proofRequest !== version) return;
     const frame = finishPrintRaster(raster, design, offset, tone);
-    paintPrintPreview(proofCanvas, area
-      ? previewOnStock(frame, design, offset, area, raster.getContext("2d")) : frame, design);
+    const b1Geometry = bluetooth ? b1RasterArea(raster.width, design) : null;
+    const printableArea = b1Geometry?.area ?? area;
+    paintPrintPreview(proofCanvas, printableArea
+      ? previewOnStock(frame, design, offset, printableArea, raster.getContext("2d")) : frame, design);
+    let b1Warning = "";
+    if (bluetooth && !validB1Stock(design)) {
+      b1Warning = "Choose individual labels, 20–50 mm wide and 20–200 mm long.";
+    } else if (b1Geometry) {
+      try { checkB1Barcode(raster.getContext("2d"), design, b1Geometry.area); }
+      catch (error) { b1Warning = error.message; }
+    }
     const context = proofCanvas.getContext("2d");
     proofCanvas.hidden = false;
     const clipped = barcodeWouldClip(context, design)
       || barcodeWouldClip(context, design, offset.sidewaysMm, offset.feedMm);
     const textOverflow = textBoxOverflows(context, design);
     const denseBarcode = barcodeTooSmall(design);
-    proofStatus.textContent = clipped ? "A barcode or its blank margins are clipped."
+    proofStatus.textContent = b1Warning || (clipped ? "A barcode or its blank margins are clipped."
       : denseBarcode ? `Enlarge the QR Code or Data Matrix for ${design.dpi} dpi output.`
       : textOverflow ? "Text does not fit its text box at the minimum font size."
       : !validOffsets ? "Check the printer offsets in Label setup."
-      : imageWouldClip(context, design, offset, area ?? undefined) ? "An image is cropped in this preview. Use Fit image to print area in Properties to keep it inside."
-      : hasPrinter && !zebra && !area ? "The Windows driver’s printable area could not be read. This preview shows the image sent to the driver." : "";
-    proofSend.disabled = design.media === "sheet" || !hasPrinter || !validOffsets || clipped
-      || denseBarcode || textOverflow || controls.print.disabled;
+      : imageWouldClip(context, design, offset, printableArea ?? undefined) ? "Artwork outside the printable border is cropped."
+      : hasPrinter && !zebra && !area ? "The Windows driver’s printable area could not be read. This preview shows the image sent to the driver." : "");
+    proofSend.disabled = design.media === "sheet" || (!hasPrinter && !bluetooth) || !validOffsets || clipped
+      || denseBarcode || textOverflow || Boolean(b1Warning) || controls.print.disabled;
   } catch (error) {
     if (proofDialog.open && proofRequest === version) proofStatus.textContent = error.message;
   }

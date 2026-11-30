@@ -6,6 +6,7 @@
 <title>Label-IT</title>
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./src/editor.mjs"></script>
+<script defer src="./src/vendor/niimbot.js"></script>
 </head>
 <body>
 <header>
@@ -181,6 +182,7 @@
     </div>
     <div class="canvas-messages">
       <p id="canvas-help">Drag the dotted background to move the label view. Right-click for the PIE menu. Shift-click to multi-select. Hold Alt to bypass snapping.</p>
+      <p id="print-border-help" class="setting-note" hidden>Printable area · Artwork outside the dashed border is cropped.</p>
       <p id="barcode-warning" role="status" hidden></p>
       <p id="status" role="status"></p>
     </div>
@@ -188,12 +190,26 @@
   <aside class="side-panel setup-panel" aria-label="Label and printer setup">
     <section class="panel-card output-card" data-category="output" aria-labelledby="output-title">
       <h2 id="output-title">Output</h2>
+      <label id="output-printer-field" hidden>Printer <select id="output-printer">
+        <option value="">Select a printer</option>
+        <option value="bluetooth-b1">NIIMBOT B1 · Bluetooth</option>
+      </select></label>
+      <button id="add-label-printer" type="button" hidden>Add Windows printer</button>
+      <details id="b1-bluetooth">
+        <summary>NIIMBOT B1 Bluetooth</summary>
+        <p id="b1-status" class="setting-note" role="status">Open Label-IT in Chrome or Edge on localhost or HTTPS to print over Bluetooth.</p>
+        <button id="b1-scan" type="button" hidden>Find nearby B1 printers</button>
+        <label id="b1-device-field" hidden>Nearby B1 <select id="b1-device"></select></label>
+        <button id="b1-connect" type="button" disabled>Connect B1</button>
+        <button id="b1-print" type="button" disabled>Print one B1 label</button>
+      </details>
       <p id="print-target" class="setting-note"></p>
       <p id="linux-print-note" class="setting-note" hidden>Export a PDF from File, then print it at actual size using your system’s print dialog.</p>
       <div class="print-row">
         <label id="print-copies-field" hidden>Copies <input id="print-copies" type="number" min="1" max="999" step="1" value="1" required></label>
         <button id="print" type="button">Print</button>
       </div>
+      <p id="b1-job-status" class="setting-note" role="status" hidden></p>
       <div class="output-actions"><button id="print-proof-open" type="button">Print preview</button><button id="csv-open" type="button" hidden>Print from CSV</button></div>
     </section>
     <section class="panel-card" data-category="stock" aria-labelledby="stock-title">
@@ -297,8 +313,7 @@
         <summary>Printer &amp; calibration <span id="printer-settings-target"></span></summary>
       <section class="panel-card" data-category="printer" aria-labelledby="printer-title">
         <h2 id="printer-title">Printer setup</h2>
-        <label>Printer <select id="printer"><option value="">Select a printer</option></select></label>
-        <button id="add-label-printer" type="button">Add label printer</button>
+        <select id="printer" hidden aria-hidden="true"><option value="">Select a printer</option></select>
 <details id="saved-print-setups">
 <summary>Printer and stock setups</summary>
 <label id="print-setup-field" hidden>Switch setup <select id="print-setup"><option value="">Choose a setup</option></select></label>
@@ -409,6 +424,7 @@
     <form method="dialog"><button type="submit">Close</button></form>
   </div>
   <ul class="credits-list">
+    <li>niimbot-web-bluetooth · NIIMBOT printer protocol · <a href="./src/vendor/NIIMBOT-WEB-BLUETOOTH-LICENSE.txt" download>MIT licence</a></li>
     <li><a data-project="glabels" href="https://github.com/j-evins/glabels-qt" target="_blank" rel="noopener noreferrer">gLabels on Qt</a> · Label design inspiration, import and Avery sheet geometry · <a data-project="glabels-team" href="https://github.com/j-evins/glabels-gtk/blob/master/AUTHORS" target="_blank" rel="noopener noreferrer">GNOME project acknowledgments</a> · <a data-project="glabels-qt-team" href="https://github.com/j-evins/glabels-qt/blob/master/CREDITS.md" target="_blank" rel="noopener noreferrer">Qt project credits</a></li>
     <li><a data-project="tauri" href="https://github.com/tauri-apps/tauri" target="_blank" rel="noopener noreferrer">Tauri</a> · Desktop framework</li>
     <li><a data-project="bwip-js" href="https://github.com/metafloor/bwip-js" target="_blank" rel="noopener noreferrer">bwip-js</a> and <a data-project="bwipp" href="https://github.com/bwipp/postscriptbarcode" target="_blank" rel="noopener noreferrer">BWIPP</a> · Barcodes · <a href="./src/vendor/BWIP-JS-LICENSE.txt" download>Licence</a></li>
@@ -443,10 +459,10 @@
       </div>
     </details>
     <details class="welcome-add" id="open-driver-guide">
-      <summary>Find an open-source driver</summary>
+      <summary>Find a driver or setup guide</summary>
       <label>Printer model <select id="open-driver-model">
         <option value="openprinting">Other printer / check driverless support</option>
-        <option value="niimgo">NIIMBOT B1</option>
+        <option value="niimbot-windows">NIIMBOT B1 · Windows USB driver</option>
         <option value="niimprintx">NIIMBOT B21</option>
         <option value="lprint">Zebra ZPL / EPL</option>
         <option value="phomemo-tools">Phomemo M110 / M220</option>

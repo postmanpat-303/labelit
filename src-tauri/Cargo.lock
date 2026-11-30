@@ -1658,11 +1658,12 @@ dependencies = [
 
 [[package]]
 name = "labelit"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "tauri",
  "tauri-build",
  "tempfile",
+ "windows",
  "windows-sys 0.61.2",
 ]
 

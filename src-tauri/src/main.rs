@@ -8,6 +8,8 @@ mod printing;
 mod windows_print;
 #[cfg(windows)]
 mod windows_export;
+#[cfg(windows)]
+mod b1_bluetooth;
 #[cfg(target_os = "linux")]
 mod linux_shortcuts;
 
@@ -29,8 +31,14 @@ fn main() {
     #[cfg(windows)]
     let app = app
         .manage(printing::CsvBatches::default())
+        .manage(b1_bluetooth::Bluetooth::default())
         .invoke_handler(tauri::generate_handler![
             desktop_platform,
+            b1_bluetooth::b1_scan,
+            b1_bluetooth::b1_open,
+            b1_bluetooth::b1_write,
+            b1_bluetooth::b1_read,
+            b1_bluetooth::b1_close,
             windows_export::save_export,
             printing::list_printers,
             printing::open_device_settings,

@@ -13,10 +13,13 @@ const assets = new Map([
   ["/src/print-raster.mjs", ["src/print-raster.mjs", "text/javascript"]],
   ["/src/glabels-import.mjs", ["src/glabels-import.mjs", "text/javascript"]],
   ["/src/inkjet-sheets.mjs", ["src/inkjet-sheets.mjs", "text/javascript"]],
+  ["/src/b1-windows-transport.mjs", ["src/b1-windows-transport.mjs", "text/javascript"]],
   ["/src/thermal-printers.mjs", ["src/thermal-printers.mjs", "text/javascript"]],
   ...["glabels/introduction-glabels-main-window.png", "glabels/print-merge.png", "label-it/thermal-raster-test.png", "label-it/printer-welcome.png"]
     .map(image => [`/references/${image}`, [`references/${image}`, "image/png"]]),
   ["/src/vendor/bwip-js-gen.mjs", ["src/vendor/bwip-js-gen.mjs", "text/javascript"]],
+  ["/src/vendor/niimbot.js", ["src/vendor/niimbot.js", "text/javascript"]],
+  ["/src/vendor/NIIMBOT-WEB-BLUETOOTH-LICENSE.txt", ["src/vendor/NIIMBOT-WEB-BLUETOOTH-LICENSE.txt", "text/plain"]],
   ["/src/vendor/bwipp.mjs", ["src/vendor/bwipp.mjs", "text/javascript"]]
 ]);
 

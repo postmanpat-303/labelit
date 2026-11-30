@@ -19,6 +19,7 @@ pub fn open_device_settings(bluetooth: bool) -> Result<(), String> {
 #[tauri::command]
 pub fn open_project_documentation(project: &str) -> Result<(), String> {
     let url = match project {
+        "niimbot-windows" => "https://www.niimbot.com/sg/downloadCenter?new=1",
         "labelit" => "https://github.com/postmanpat-303/labelit",
         "coffee" => "https://buymeacoffee.com/postmanpat",
         "niimgo" => "https://github.com/thedemons/niimgo",

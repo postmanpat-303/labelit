@@ -118,10 +118,10 @@ jobs:
           test -s "packages/Label-IT-$version-macOS-universal.dmg"
           (cd packages && sha256sum *.exe *.deb *.tar.gz *.dmg > SHA256SUMS.txt)
           gh release create "v$version" packages/* --target "$GITHUB_SHA" --title "Label-IT $version" --latest --notes-file - <<'NOTES'
-          - Search 19 Avery A4 layouts, including J8165-100. Frequently used stock moves to the top.
-          - Preview and print one label, fill a sheet, or number labels across sheets. Skip positions already used and export actual-size colour PDFs.
-          - Open the browser editor on a trusted local network with `node serve.mjs --lan`.
-          - Find the app version, design file format, project links, and simplified Credits in Help.
+          - Print directly to the NIIMBOT B1 over Bluetooth in the standalone Windows app. Edge and Chrome can also print from the browser editor.
+          - Choose Bluetooth or a Windows printer from one Output list. Label-IT restores the last selection on startup.
+          - Use the dashed canvas guide to see the printable area. B1 artwork crops at the edge and the guide stays out of the print.
+          - Use Ctrl+Shift on a corner handle for proportional resizing. Font and Font size each have room in Properties, and the Bluetooth licence is in Credits.
 
           Windows uses an unsigned installer. The universal macOS DMG is ad-hoc signed. Browser designs are stored per browser profile.
           NOTES

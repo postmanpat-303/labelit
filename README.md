@@ -4,13 +4,13 @@ Design, proof, and print labels at actual size. Use Label-IT for a single barcod
 
 [![Frontend checks](https://github.com/postmanpat-303/labelit/actions/workflows/frontend-checks.yml/badge.svg?branch=main)](https://github.com/postmanpat-303/labelit/actions/workflows/frontend-checks.yml)
 
-[**Download Label-IT 0.1.5**](https://github.com/postmanpat-303/labelit/releases/latest) · [Screenshots](#screenshots) · [Design-to-print workflow](#from-design-to-print) · [Browser and LAN setup](#open-in-a-browser) · [Give feedback](https://github.com/postmanpat-303/labelit/discussions/2) · [Report an issue](https://github.com/postmanpat-303/labelit/issues/new)
+[**Download Label-IT 0.1.6**](https://github.com/postmanpat-303/labelit/releases/latest) · [Screenshots](#screenshots) · [Design-to-print workflow](#from-design-to-print) · [Browser and LAN setup](#open-in-a-browser) · [Give feedback](https://github.com/postmanpat-303/labelit/discussions/2) · [Report an issue](https://github.com/postmanpat-303/labelit/issues/new)
 
 | Platform | Downloads | Setup |
 | --- | --- | --- |
-| Windows x64 | [Setup installer](https://github.com/postmanpat-303/labelit/releases/download/v0.1.5/Label-IT-0.1.5-windows-x64-setup.exe) | [Windows instructions](#install-on-windows) |
-| Linux x86-64 | [Debian package](https://github.com/postmanpat-303/labelit/releases/download/v0.1.5/label-it_0.1.5_amd64.deb) · [Portable archive](https://github.com/postmanpat-303/labelit/releases/download/v0.1.5/Label-IT-0.1.5-linux-x86_64.tar.gz) | [Linux instructions](#install-on-linux) |
-| macOS · Apple silicon and Intel | [Universal DMG](https://github.com/postmanpat-303/labelit/releases/download/v0.1.5/Label-IT-0.1.5-macOS-universal.dmg) | [macOS instructions](#install-on-macos) |
+| Windows x64 | [Setup installer](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/Label-IT-0.1.6-windows-x64-setup.exe) | [Windows instructions](#install-on-windows) |
+| Linux x86-64 | [Debian package](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/label-it_0.1.6_amd64.deb) · [Portable archive](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/Label-IT-0.1.6-linux-x86_64.tar.gz) | [Linux instructions](#install-on-linux) |
+| macOS · Apple silicon and Intel | [Universal DMG](https://github.com/postmanpat-303/labelit/releases/download/v0.1.6/Label-IT-0.1.6-macOS-universal.dmg) | [macOS instructions](#install-on-macos) |
 
 ## Screenshots
 
@@ -83,7 +83,7 @@ Choose the package matching your distribution and processor:
 
 | Distribution | Easiest install |
 | --- | --- |
-| Ubuntu | Open the `.deb` in your software installer, or run `sudo apt install ./label-it_0.1.5_amd64.deb` from the download folder. |
+| Ubuntu | Open the `.deb` in your software installer, or run `sudo apt install ./label-it_0.1.6_amd64.deb` from the download folder. |
 | Fedora | Extract the x86-64 portable archive and run `sh install.sh`. |
 | Arch and other desktops | Extract the x86-64 archive and run `sh install.sh` inside it as your regular user. The installer adds a launcher for your account. |
 
@@ -115,7 +115,7 @@ The container builds the Debian package and per-user archive. The copy command p
 
 ## Install on macOS
 
-Download **Label-IT-0.1.5-macOS-universal.dmg** from the [0.1.5 release](https://github.com/postmanpat-303/labelit/releases/tag/v0.1.5). Open the disk image and drag Label-IT into Applications. The app contains both Apple silicon and Intel binaries.
+Download **Label-IT-0.1.6-macOS-universal.dmg** from the [0.1.6 release](https://github.com/postmanpat-303/labelit/releases/tag/v0.1.6). Open the disk image and drag Label-IT into Applications. The app contains both Apple silicon and Intel binaries.
 
 The DMG uses ad-hoc signing. It has no Apple Developer ID signature or notarization, so macOS may block it under its security settings. GitHub Actions verified both architectures. A native installation and print test are pending. To print on macOS, export an exact-size PDF and choose **Actual Size** in the macOS print dialog.
 
@@ -170,6 +170,8 @@ On this workspace's existing Rust GNU toolchain, add the local MinGW tools to th
 $env:Path = "$env:USERPROFILE\tools\w64devkit\w64devkit\bin;$env:Path"
 ```
 
+In the **Properties** panel, Font and Font size each have their own row. Hold **Ctrl+Shift** while dragging a corner handle to scale text or graphics proportionally. **Shift** also locks proportions.
+
 ## Technology
 
 Label-IT uses Tauri 2 and Rust for the desktop app, with HTML, CSS, JavaScript modules, and Canvas for the editor. The frontend build uses Node.js. GitHub Actions checks the frontend on pushes and pull requests and builds the Windows, Linux, and universal macOS packages for stable releases.
@@ -210,6 +212,20 @@ Right-click empty label space for the PIE insert menu. Each slice has a text lab
 Shift-click elements to select several, then use **PIE → Arrange → Group selection** to move and align them together. Use **Ungroup** to edit them separately. The canvas zoom control returns to **Fit label** with one selection, and **Text box** in Properties sets wrapping, a fit height, and the minimum font size.
 
 Press **Delete** to remove the selected element or group and **Ctrl+Z** to undo it. Delete edits characters while a text field has focus.
+
+## NIIMBOT B1 Bluetooth
+
+**Windows desktop app.** Under **Output → Printer**, select **NIIMBOT B1 · Bluetooth**. Choose **Find nearby B1 printers**, select your printer, and click **Connect B1**. Label-IT uses Windows Bluetooth directly. Your default browser can stay set to Brave.
+
+Label-IT restores the last selected output when it opens. If you used a B1, it looks for that printer by name and selects it when available. Printing still starts only when you choose **Print to B1**.
+
+**Browser editor.** Open Label-IT in **Edge or Chrome** on localhost or HTTPS. Choose **Connect B1** and select the powered-on printer in the browser prompt. Brave disables Web Bluetooth by default.
+
+Choose **Individual labels** and match the design dimensions to your roll. In the Windows app, select **Print to B1** or press **Ctrl+P**. In the browser, select **Print one B1 label**. To switch back, select a Windows printer from the same **Printer** list. If scanning finds nothing, check that Bluetooth is on and close any other app connected to the printer.
+
+The dashed printable border is a canvas guide. The B1 crops artwork at its printable edge and keeps the original design intact. Keep barcodes and their blank margins inside the guide for reliable scanning.
+
+This first Bluetooth workflow targets the standard **203 dpi B1**. Android browser testing requires Chrome and HTTPS. A native Android app remains a separate milestone.
 
 ## Roadmap
 
