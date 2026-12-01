@@ -41,11 +41,11 @@ Font and size controls sit at the top of the left panel. Label stock, printer se
 
 ![Label-IT editor with a selected text object, font controls, and printer settings](docs/screenshots/label-editor.jpg)
 
-**First-run setup**
+**Printer setup**
 
-Choose an installed printer or come back to setup later.
+Choose an installed printer from **Add Windows printer**, or come back to setup later.
 
-![Label-IT welcome dialog showing the list of installed printers](docs/screenshots/printer-welcome-014.jpg)
+![Label-IT printer setup dialog showing the list of installed printers](docs/screenshots/printer-setup.jpg)
 
 **PIE menu**
 
