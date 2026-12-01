@@ -105,8 +105,7 @@ export function planInkjetSheets(positions, used, mode, selected, quantity) {
   if (mode === "fill") return available.length ? [available.map(position => ({ ...position, raster: 0 }))] : [];
   if (!available.length) return [];
   let next = 0;
-  const pages = [];
-  if (available.length) pages.push(available.slice(0, quantity).map(position => ({ ...position, raster: next++ })));
+  const pages = [available.slice(0, quantity).map(position => ({ ...position, raster: next++ }))];
   while (next < quantity) {
     pages.push(positions.slice(0, quantity - next).map((position, slot) => ({ ...position, slot, raster: next++ })));
   }

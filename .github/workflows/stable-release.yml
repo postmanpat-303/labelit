@@ -118,9 +118,9 @@ jobs:
           test -s "packages/Label-IT-$version-macOS-universal.dmg"
           (cd packages && sha256sum *.exe *.deb *.tar.gz *.dmg > SHA256SUMS.txt)
           gh release create "v$version" packages/* --target "$GITHUB_SHA" --title "Label-IT $version" --latest --notes-file - <<'NOTES'
-          - Enter an optional copy count beside Print, including for the NIIMBOT B1 over Bluetooth on Windows. Leave it blank for one label.
-          - Properties opens by default and follows the active design when you open it or click its canvas.
-          - The canvas printable-area guide replaces the separate label preview. Avery Sheet print still shows the whole sheet.
+          - Avery sheet previews render faster, especially on dense stocks: each unique label is drawn once per sheet instead of once per position.
+          - Frequently used Avery stock is now sorted by actual use — printing or exporting a sheet counts, opening Sheet print no longer does.
+          - The Avery sheet layout, search, and sequential numbering acceptance checks now run as unit tests on every push and pull request.
 
           Windows uses an unsigned installer. The universal macOS DMG is ad-hoc signed. Browser designs are stored per browser profile.
           NOTES

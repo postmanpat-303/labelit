@@ -26,5 +26,8 @@ jobs:
           node --check build-frontend.mjs
           node --check serve.mjs
           find src -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+          find tests -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+      - name: Run unit tests
+        run: node --test
       - name: Build the frontend bundle
         run: node build-frontend.mjs

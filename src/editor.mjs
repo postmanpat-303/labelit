@@ -2246,6 +2246,18 @@ function readInkjetUsage() {
   }
 }
 
+function recordInkjetUsage(stock) {
+  try {
+    const usage = readInkjetUsage();
+    const count = usage[stock.id];
+    usage[stock.id] = Number.isSafeInteger(count) && count > 0 ? Math.min(count + 1, Number.MAX_SAFE_INTEGER) : 1;
+    localStorage.setItem(inkjetUsageKey, JSON.stringify(usage));
+  } catch {
+    // Sheet printing still works when local storage is unavailable.
+  }
+  syncInkjetStock();
+}
+
 function syncInkjetStock() {
   const active = activeInkjetStock();
   const matches = searchInkjetStocks(inkjet.search.value, readInkjetUsage());
@@ -2286,15 +2298,6 @@ function openInkjetSheet() {
   inkjet.modes.querySelector('[value="single"]').checked = true;
   inkjet["mark-used"].checked = false;
   inkjet.dialog.showModal();
-  try {
-    const usage = readInkjetUsage();
-    const count = usage[stock.id];
-    usage[stock.id] = Number.isSafeInteger(count) && count > 0 ? Math.min(count + 1, Number.MAX_SAFE_INTEGER) : 1;
-    localStorage.setItem(inkjetUsageKey, JSON.stringify(usage));
-  } catch {
-    // Sheet printing still works when local storage is unavailable.
-  }
-  syncInkjetStock();
   loadImages(design, job.images, () => {
     if (inkjetJob === job && inkjet.dialog.open) updateInkjetPreview();
   });
@@ -2355,6 +2358,17 @@ function updateInkjetPreview(focusSlot) {
     : mode === "single" ? "Select where the label should print."
     : "Mark positions as used to skip them on the first sheet.";
   inkjet.page.style.aspectRatio = `${stock.width} / ${stock.height}`;
+  const rendered = new Map();
+  const renderRaster = raster => {
+    if (!rendered.has(raster)) {
+      const source = document.createElement("canvas");
+      source.width = Math.round(stock.labelWidth * 4);
+      source.height = Math.round(stock.labelHeight * 4);
+      drawLabel(source.getContext("2d"), plan.designAt(raster), source.width, source.height, job.images);
+      rendered.set(raster, source);
+    }
+    return rendered.get(raster);
+  };
   const slots = positions.map((position, slot) => {
     const button = document.createElement("button");
     const isUsed = job.page === 0 && used.has(slot);
@@ -2368,10 +2382,11 @@ function updateInkjetPreview(focusSlot) {
     else if (mode === "single") button.setAttribute("aria-pressed", String(raster !== undefined));
     positionInkjetLabel(button, stock, position, "%");
     if (raster !== undefined) {
+      const source = renderRaster(raster);
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(stock.labelWidth * 4);
-      canvas.height = Math.round(stock.labelHeight * 4);
-      drawLabel(canvas.getContext("2d"), plan.designAt(raster), canvas.width, canvas.height, job.images);
+      canvas.width = source.width;
+      canvas.height = source.height;
+      canvas.getContext("2d").drawImage(source, 0, 0);
       button.append(canvas);
     } else {
       button.textContent = isUsed ? "Used" : slot + 1;
@@ -2428,11 +2443,14 @@ async function outputInkjetSheet(print) {
       if (print) images.push(URL.createObjectURL(await canvas.convertToBlob()));
       else rasters.push(await compressPdfRaster(canvas, design, true));
     }
-    if (print) await printInkjetPages(stock, pages, images);
-    else {
+    if (print) {
+      await printInkjetPages(stock, pages, images);
+      recordInkjetUsage(stock);
+    } else {
       const pdf = makeSheetPdf(rasters, width, height, stock.labelWidth, stock.labelHeight, { ...stock, pages, color: true });
       const saved = await saveExport(`Avery-${stock.id}-sheet.pdf`, pdf);
       status = saved ? "Sheet PDF exported." : "PDF export cancelled.";
+      if (saved) recordInkjetUsage(stock);
     }
   } catch (error) {
     status = error.message ?? String(error);
