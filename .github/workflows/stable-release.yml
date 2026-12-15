@@ -42,6 +42,7 @@ jobs:
           ./packaging/package-windows.ps1 -Makensis $nsis
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: windows
           path: src-tauri/target/release/Label-IT-*-windows-x64-setup.exe
           if-no-files-found: error
@@ -58,6 +59,7 @@ jobs:
           docker run --rm --mount "type=bind,source=$PWD/packages,target=/output" labelit-release cp -a /packages/. /output/
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: linux
           path: |
             packages/*.deb
@@ -92,6 +94,7 @@ jobs:
           cp "${dmg[0]}" "packages/Label-IT-$version-macOS-universal.dmg"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: macos
           path: packages/*.dmg
           if-no-files-found: error
